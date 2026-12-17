@@ -18,9 +18,10 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        run: |
-          yes | sdkmanager --licenses
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+          cmdline-tools-version: 12266719
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
