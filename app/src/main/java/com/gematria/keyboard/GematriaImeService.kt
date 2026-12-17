@@ -156,7 +156,32 @@ class GematriaImeService : InputMethodService() {
         controls.addView(
             SendButtonView().apply {
                 setOnClickListener {
-                    sendMessage()
+                    
+private fun sendMessage() {
+    flushPending()
+
+    val connection = currentInputConnection ?: return
+
+    val actionId = currentInputEditorInfo
+        ?.imeOptions
+        ?.and(EditorInfo.IME_MASK_ACTION)
+        ?: EditorInfo.IME_ACTION_NONE
+
+    val actionHandled =
+        actionId != EditorInfo.IME_ACTION_NONE &&
+        actionId != EditorInfo.IME_ACTION_UNSPECIFIED &&
+        connection.performEditorAction(actionId)
+
+    if (!actionHandled) {
+        connection.sendKeyEvent(
+            KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
+        )
+        connection.sendKeyEvent(
+            KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
+        )
+    }
+}
+
                 }
             },
             LinearLayout.LayoutParams(0, dp(37), 1f).apply {
