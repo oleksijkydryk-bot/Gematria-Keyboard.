@@ -1,9 +1,11 @@
-
 package com.gematria.keyboard
 
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Paint
+import android.graphics.Canvas
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -37,13 +39,15 @@ class GematriaImeService : InputMethodService() {
         listOf("A", "AE", "Y", "IA", "IO", "EA")
     )
 
-    override fun onCreateInputView(): View = buildKeyboard()
+    override fun onCreateInputView(): View {
+        return buildKeyboard()
+    }
 
     private fun buildKeyboard(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(3, 3, 3, 3)
-            setBackgroundColor(Color.rgb(25, 26, 31))
+            setPadding(dp(3), dp(2), dp(3), dp(14))
+            setBackgroundColor(Color.BLACK)
         }
 
         val top = LinearLayout(this).apply {
@@ -53,28 +57,29 @@ class GematriaImeService : InputMethodService() {
         top.addView(
             makeButton(
                 if (englishMode) "EN → RUNES" else "RUNIC KEYS",
-                14, 40
+                12
             ) {
                 flushPending()
                 englishMode = !englishMode
                 setInputView(buildKeyboard())
             },
-            LinearLayout.LayoutParams(0, dp(40), 4f)
+            LinearLayout.LayoutParams(0, dp(34), 4f)
         )
 
         top.addView(
-            makeButton("🌐", 22, 40) {
-                flushPending()
-                val switched = switchToNextInputMethod(false)
-                if (!switched) {
-                    Toast.makeText(
-                        this,
-                        "No other keyboard available",
-                        Toast.LENGTH_SHORT
-                    ).show()
+            KeyboardSwitchView().apply {
+                setOnClickListener {
+                    flushPending()
+                    if (!switchToNextInputMethod(false)) {
+                        Toast.makeText(
+                            this@GematriaImeService,
+                            "No other keyboard available",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             },
-            LinearLayout.LayoutParams(0, dp(40), 1f)
+            LinearLayout.LayoutParams(0, dp(34), 1f)
         )
 
         root.addView(top)
@@ -88,7 +93,7 @@ class GematriaImeService : InputMethodService() {
                 val text = if (englishMode) key else runeMap[key] ?: key
 
                 line.addView(
-                    makeButton(text, 23, 40) {
+                    makeButton(text, if (englishMode) 15 else 21) {
                         if (englishMode) {
                             typeEnglish(key)
                         } else {
@@ -97,7 +102,7 @@ class GematriaImeService : InputMethodService() {
                             )
                         }
                     },
-                    LinearLayout.LayoutParams(0, dp(40), 1f)
+                    LinearLayout.LayoutParams(0, dp(37), 1f)
                 )
             }
 
@@ -109,54 +114,112 @@ class GematriaImeService : InputMethodService() {
         }
 
         controls.addView(
-            makeButton("•", 22, 44) {
+            makeButton("•", 18) {
                 flushPending()
                 currentInputConnection?.commitText("•", 1)
             },
-            LinearLayout.LayoutParams(0, dp(44), 1f)
+            LinearLayout.LayoutParams(0, dp(37), 1f)
         )
 
         controls.addView(
-            makeButton("SPACE", 13, 44) {
+            makeButton("SPACE", 11) {
                 flushPending()
                 currentInputConnection?.commitText(" ", 1)
             },
-            LinearLayout.LayoutParams(0, dp(44), 2f)
+            LinearLayout.LayoutParams(0, dp(37), 2f)
         )
 
         controls.addView(
-            makeButton("⊹", 22, 44) {
+            makeButton("⊹", 18) {
                 flushPending()
                 currentInputConnection?.commitText("⊹", 1)
             },
-            LinearLayout.LayoutParams(0, dp(44), 1f)
+            LinearLayout.LayoutParams(0, dp(37), 1f)
         )
 
         controls.addView(
-            makeButton("⌫", 22, 44) {
+            makeButton("⌫", 18) {
                 if (pending.isNotEmpty()) {
                     pending = pending.dropLast(1)
                 } else {
                     currentInputConnection?.deleteSurroundingText(1, 0)
                 }
             },
-            LinearLayout.LayoutParams(0, dp(44), 1f)
+            LinearLayout.LayoutParams(0, dp(37), 1f)
         )
 
         root.addView(controls)
-
         return root
+    }
+
+    private inner class KeyboardSwitchView : View(this@GematriaImeService) {
+
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        init {
+            contentDescription = "Switch keyboard"
+            isClickable = true
+            isFocusable = true
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+
+            val s = minOf(width, height) * 0.72f
+            val left = (width - s) / 2f
+            val top = (height - s * 0.65f) / 2f
+
+            paint.color = Color.WHITE
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = dp(1).toFloat()
+
+            canvas.drawRoundRect(
+                RectF(left, top, left + s, top + s * 0.65f),
+                dp(3).toFloat(),
+                dp(3).toFloat(),
+                paint
+            )
+
+            paint.style = Paint.Style.FILL
+
+            val keyW = s * 0.12f
+            val keyH = s * 0.09f
+            val gap = s * 0.08f
+
+            for (row in 0..1) {
+                for (col in 0..3) {
+                    val x = left + s * 0.12f + col * (keyW + gap)
+                    val y = top + s * 0.13f + row * (keyH + gap)
+
+                    canvas.drawRoundRect(
+                        x, y, x + keyW, y + keyH,
+                        dp(1).toFloat(),
+                        dp(1).toFloat(),
+                        paint
+                    )
+                }
+            }
+
+            canvas.drawRoundRect(
+                left + s * 0.3f,
+                top + s * 0.48f,
+                left + s * 0.7f,
+                top + s * 0.55f,
+                dp(2).toFloat(),
+                dp(2).toFloat(),
+                paint
+            )
+        }
     }
 
     private fun makeButton(
         text: String,
-        textSize: Int,
-        height: Int,
+        size: Int,
         action: () -> Unit
     ): TextView {
         val button = TextView(this).apply {
             this.text = text
-            this.textSize = textSize.toFloat()
+            textSize = size.toFloat()
             typeface = Typeface.DEFAULT
             gravity = Gravity.CENTER
             includeFontPadding = false
@@ -166,14 +229,14 @@ class GematriaImeService : InputMethodService() {
             setOnClickListener { action() }
 
             background = GradientDrawable().apply {
-                setColor(Color.rgb(55, 58, 68))
-                cornerRadius = dp(8).toFloat()
-                setStroke(dp(1), Color.rgb(85, 88, 100))
+                setColor(Color.rgb(35, 35, 35))
+                cornerRadius = dp(6).toFloat()
+                setStroke(dp(1), Color.rgb(65, 65, 65))
             }
         }
 
         val params = LinearLayout.LayoutParams(
-            0, dp(height), 1f
+            0, dp(37), 1f
         )
         params.setMargins(dp(2), dp(2), dp(2), dp(2))
         button.layoutParams = params
@@ -200,10 +263,9 @@ class GematriaImeService : InputMethodService() {
         } else {
             val old = pending.dropLast(key.length)
             pending = old
-
             flushPending()
-
             pending = key
+
             val exact = runeMap[pending]
             val longer = runeMap.keys.any {
                 it.startsWith(pending) && it.length > pending.length
