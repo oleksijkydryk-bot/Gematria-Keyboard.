@@ -152,36 +152,10 @@ class GematriaImeService : InputMethodService() {
             LinearLayout.LayoutParams(0, dp(37), 1f)
         )
 
-        // Синяя кнопка отправки в правом нижнем углу
         controls.addView(
             SendButtonView().apply {
                 setOnClickListener {
-                    
-private fun sendMessage() {
-    flushPending()
-
-    val connection = currentInputConnection ?: return
-
-    val actionId = currentInputEditorInfo
-        ?.imeOptions
-        ?.and(EditorInfo.IME_MASK_ACTION)
-        ?: EditorInfo.IME_ACTION_NONE
-
-    val actionHandled =
-        actionId != EditorInfo.IME_ACTION_NONE &&
-        actionId != EditorInfo.IME_ACTION_UNSPECIFIED &&
-        connection.performEditorAction(actionId)
-
-    if (!actionHandled) {
-        connection.sendKeyEvent(
-            KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
-        )
-        connection.sendKeyEvent(
-            KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-        )
-    }
-}
-
+                    sendMessage()
                 }
             },
             LinearLayout.LayoutParams(0, dp(37), 1f).apply {
@@ -197,17 +171,25 @@ private fun sendMessage() {
         flushPending()
 
         val connection = currentInputConnection ?: return
+
         val actionId = currentInputEditorInfo
             ?.imeOptions
             ?.and(EditorInfo.IME_MASK_ACTION)
             ?: EditorInfo.IME_ACTION_NONE
 
-        if (
-            actionId != EditorInfo.IME_ACTION_NONE &&
-            actionId != EditorInfo.IME_ACTION_UNSPECIFIED
-        ) {
-            connection.performEditorAction(actionId)
-        } else {
+        val actionHandled = when (actionId) {
+            EditorInfo.IME_ACTION_GO,
+            EditorInfo.IME_ACTION_SEARCH,
+            EditorInfo.IME_ACTION_SEND,
+            EditorInfo.IME_ACTION_NEXT,
+            EditorInfo.IME_ACTION_DONE,
+            EditorInfo.IME_ACTION_PREVIOUS -> {
+                connection.performEditorAction(actionId)
+            }
+            else -> false
+        }
+
+        if (!actionHandled) {
             connection.sendKeyEvent(
                 KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
             )
@@ -217,7 +199,6 @@ private fun sendMessage() {
         }
     }
 
-    // Рисуем синюю клавишу и белую стрелку без эмодзи
     private inner class SendButtonView : View(this@GematriaImeService) {
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
