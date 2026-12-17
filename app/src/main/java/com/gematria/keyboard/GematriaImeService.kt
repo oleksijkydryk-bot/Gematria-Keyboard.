@@ -7,12 +7,9 @@ import android.graphics.Typeface
 import android.graphics.Paint
 import android.graphics.Canvas
 import android.graphics.RectF
-import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.view.KeyEvent
-import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -152,98 +149,8 @@ class GematriaImeService : InputMethodService() {
             LinearLayout.LayoutParams(0, dp(37), 1f)
         )
 
-        controls.addView(
-            SendButtonView().apply {
-                setOnClickListener {
-                    sendMessage()
-                }
-            },
-            LinearLayout.LayoutParams(0, dp(37), 1f).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
-            }
-        )
-
         root.addView(controls)
         return root
-    }
-
-    private fun sendMessage() {
-        flushPending()
-
-        val connection = currentInputConnection ?: return
-
-        val actionId = currentInputEditorInfo
-            ?.imeOptions
-            ?.and(EditorInfo.IME_MASK_ACTION)
-            ?: EditorInfo.IME_ACTION_NONE
-
-        val actionHandled = when (actionId) {
-            EditorInfo.IME_ACTION_GO,
-            EditorInfo.IME_ACTION_SEARCH,
-            EditorInfo.IME_ACTION_SEND,
-            EditorInfo.IME_ACTION_NEXT,
-            EditorInfo.IME_ACTION_DONE,
-            EditorInfo.IME_ACTION_PREVIOUS -> {
-                connection.performEditorAction(actionId)
-            }
-            else -> false
-        }
-
-        if (!actionHandled) {
-            connection.sendKeyEvent(
-                KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)
-            )
-            connection.sendKeyEvent(
-                KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)
-            )
-        }
-    }
-
-    private inner class SendButtonView : View(this@GematriaImeService) {
-
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-        init {
-            contentDescription = "Send message"
-            isClickable = true
-            isFocusable = true
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-
-            val rect = RectF(
-                dp(1).toFloat(),
-                dp(1).toFloat(),
-                (width - dp(1)).toFloat(),
-                (height - dp(1)).toFloat()
-            )
-
-            paint.color = Color.rgb(35, 135, 245)
-            paint.style = Paint.Style.FILL
-
-            canvas.drawRoundRect(
-                rect,
-                dp(6).toFloat(),
-                dp(6).toFloat(),
-                paint
-            )
-
-            val cx = width / 2f
-            val cy = height / 2f
-            val size = dp(13).toFloat()
-
-            val path = Path().apply {
-                moveTo(cx - size, cy - size * 0.65f)
-                lineTo(cx + size, cy)
-                lineTo(cx - size, cy + size * 0.65f)
-                lineTo(cx - size * 0.5f, cy)
-                close()
-            }
-
-            paint.color = Color.WHITE
-            canvas.drawPath(path, paint)
-        }
     }
 
     private inner class KeyboardSwitchView : View(this@GematriaImeService) {
