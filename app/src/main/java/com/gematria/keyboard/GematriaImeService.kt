@@ -1,170 +1,230 @@
+
 package com.gematria.keyboard
 
 import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 class GematriaImeService : InputMethodService() {
 
     private var englishMode = false
     private var pending = ""
 
-    private val runeMap = mapOf(
-        "F" to "ᚠ", "U" to "ᚢ", "V" to "ᚢ",
-        "TH" to "ᚦ", "O" to "ᚩ", "R" to "ᚱ",
-        "C" to "ᚳ", "K" to "ᚳ", "G" to "ᚷ",
-        "W" to "ᚹ", "H" to "ᚻ", "N" to "ᚾ",
-        "I" to "ᛁ", "J" to "ᛄ", "EO" to "ᛇ",
-        "P" to "ᛈ", "X" to "ᛉ", "S" to "ᛋ",
-        "T" to "ᛏ", "B" to "ᛒ", "E" to "ᛖ",
-        "M" to "ᛗ", "L" to "ᛚ", "NG" to "ᛝ",
-        "ING" to "ᛝ", "OE" to "ᛟ", "D" to "ᛞ",
+    private val runeMap = linkedMapOf(
+        "F" to "ᚠ", "U" to "ᚢ", "TH" to "ᚦ",
+        "O" to "ᚩ", "R" to "ᚱ", "C" to "ᚳ",
+        "G" to "ᚷ", "W" to "ᚹ", "H" to "ᚻ",
+        "N" to "ᚾ", "I" to "ᛁ", "J" to "ᛄ",
+        "EO" to "ᛇ", "P" to "ᛈ", "X" to "ᛉ",
+        "S" to "ᛋ", "T" to "ᛏ", "B" to "ᛒ",
+        "E" to "ᛖ", "M" to "ᛗ", "L" to "ᛚ",
+        "NG" to "ᛝ", "OE" to "ᛟ", "D" to "ᛞ",
         "A" to "ᚪ", "AE" to "ᚫ", "Y" to "ᚣ",
         "IA" to "ᛡ", "IO" to "ᛡ", "EA" to "ᛠ"
     )
 
-    override fun onCreateInputView(): View {
-        return buildKeyboard()
-    }
+    private val rows = listOf(
+        listOf("F", "U", "TH", "O", "R", "C"),
+        listOf("G", "W", "H", "N", "I", "J"),
+        listOf("EO", "P", "X", "S", "T", "B"),
+        listOf("E", "M", "L", "NG", "OE", "D"),
+        listOf("A", "AE", "Y", "IA", "IO", "EA")
+    )
+
+    override fun onCreateInputView(): View = buildKeyboard()
 
     private fun buildKeyboard(): View {
-        val root = LinearLayout(this)
-        root.orientation = LinearLayout.VERTICAL
-        root.setPadding(4, 6, 4, 6)
-        root.setBackgroundColor(Color.rgb(28, 28, 32))
-
-        val mode = Button(this)
-        mode.text = if (englishMode) "ENGLISH → RUNES" else "RUNIC KEYS"
-        mode.setOnClickListener {
-            flushPending()
-            englishMode = !englishMode
-            setInputView(buildKeyboard())
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(3, 3, 3, 3)
+            setBackgroundColor(Color.rgb(25, 26, 31))
         }
-        root.addView(mode)
 
-        val rows = listOf(
-            listOf("F", "U", "TH", "O", "R", "C", "G"),
-            listOf("W", "H", "N", "I", "J", "EO", "P"),
-            listOf("X", "S", "T", "B", "E", "M", "L"),
-            listOf("NG", "OE", "D", "A", "AE", "Y", "IA"),
-            listOf("IO", "EA")
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+
+        top.addView(
+            makeButton(
+                if (englishMode) "EN → RUNES" else "RUNIC KEYS",
+                14, 40
+            ) {
+                flushPending()
+                englishMode = !englishMode
+                setInputView(buildKeyboard())
+            },
+            LinearLayout.LayoutParams(0, dp(40), 4f)
         )
 
+        top.addView(
+            makeButton("🌐", 22, 40) {
+                flushPending()
+                val switched = switchToNextInputMethod(false)
+                if (!switched) {
+                    Toast.makeText(
+                        this,
+                        "No other keyboard available",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            LinearLayout.LayoutParams(0, dp(40), 1f)
+        )
+
+        root.addView(top)
+
         for (row in rows) {
-            val line = LinearLayout(this)
-            line.orientation = LinearLayout.HORIZONTAL
-            for (key in row) {
-                val button = keyButton(key)
-                line.addView(button, LinearLayout.LayoutParams(0, 54, 1f))
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
             }
+
+            for (key in row) {
+                val text = if (englishMode) key else runeMap[key] ?: key
+
+                line.addView(
+                    makeButton(text, 23, 40) {
+                        if (englishMode) {
+                            typeEnglish(key)
+                        } else {
+                            currentInputConnection?.commitText(
+                                runeMap[key] ?: key, 1
+                            )
+                        }
+                    },
+                    LinearLayout.LayoutParams(0, dp(40), 1f)
+                )
+            }
+
             root.addView(line)
         }
 
-        val controls = LinearLayout(this)
-        controls.orientation = LinearLayout.HORIZONTAL
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
 
-        controls.addView(keyButton("•"), LinearLayout.LayoutParams(0, 54, 1f))
-        controls.addView(keyButton("SPACE"), LinearLayout.LayoutParams(0, 54, 1f))
-        controls.addView(keyButton("⊹"), LinearLayout.LayoutParams(0, 54, 1f))
-        controls.addView(keyButton("⌫"), LinearLayout.LayoutParams(0, 54, 1f))
+        controls.addView(
+            makeButton("•", 22, 44) {
+                flushPending()
+                currentInputConnection?.commitText("•", 1)
+            },
+            LinearLayout.LayoutParams(0, dp(44), 1f)
+        )
+
+        controls.addView(
+            makeButton("SPACE", 13, 44) {
+                flushPending()
+                currentInputConnection?.commitText(" ", 1)
+            },
+            LinearLayout.LayoutParams(0, dp(44), 2f)
+        )
+
+        controls.addView(
+            makeButton("⊹", 22, 44) {
+                flushPending()
+                currentInputConnection?.commitText("⊹", 1)
+            },
+            LinearLayout.LayoutParams(0, dp(44), 1f)
+        )
+
+        controls.addView(
+            makeButton("⌫", 22, 44) {
+                if (pending.isNotEmpty()) {
+                    pending = pending.dropLast(1)
+                } else {
+                    currentInputConnection?.deleteSurroundingText(1, 0)
+                }
+            },
+            LinearLayout.LayoutParams(0, dp(44), 1f)
+        )
+
         root.addView(controls)
 
         return root
     }
 
-    private fun keyButton(key: String): Button {
-        val button = Button(this)
-        button.text = when {
-            key == "SPACE" -> "␠"
-            key == "⌫" -> "⌫"
-            englishMode && runeMap.containsKey(key) -> key
-            else -> runeMap[key] ?: key
-        }
-        button.textSize = 20f
-        button.setPadding(0, 0, 0, 0)
+    private fun makeButton(
+        text: String,
+        textSize: Int,
+        height: Int,
+        action: () -> Unit
+    ): TextView {
+        val button = TextView(this).apply {
+            this.text = text
+            this.textSize = textSize.toFloat()
+            typeface = Typeface.DEFAULT
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
 
-        button.setOnClickListener {
-            when (key) {
-                "SPACE" -> {
-                    flushPending()
-                    currentInputConnection?.commitText(" ", 1)
-                }
-                "•", "⊹" -> {
-                    flushPending()
-                    currentInputConnection?.commitText(key, 1)
-                }
-                "⌫" -> {
-                    if (pending.isNotEmpty()) {
-                        pending = pending.dropLast(1)
-                    } else {
-                        currentInputConnection?.deleteSurroundingText(1, 0)
-                    }
-                }
-                else -> {
-                    if (englishMode) {
-                        typeEnglish(key)
-                    } else {
-                        currentInputConnection?.commitText(runeMap[key] ?: key, 1)
-                    }
-                }
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(55, 58, 68))
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), Color.rgb(85, 88, 100))
             }
         }
+
+        val params = LinearLayout.LayoutParams(
+            0, dp(height), 1f
+        )
+        params.setMargins(dp(2), dp(2), dp(2), dp(2))
+        button.layoutParams = params
+
         return button
     }
 
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
     private fun typeEnglish(key: String) {
         pending += key
-        val candidates = runeMap.keys.filter { it.startsWith(pending) }
 
-        if (candidates.isEmpty()) {
-            val last = pending.dropLast(1)
-            if (last.isNotEmpty()) {
-                convertAndCommit(last)
-            }
-            pending = key
-            val newCandidates = runeMap.keys.filter { it.startsWith(pending) }
-            if (newCandidates.isEmpty()) {
-                convertAndCommit(pending)
+        val matches = runeMap.keys.filter { it.startsWith(pending) }
+
+        if (matches.isNotEmpty()) {
+            val exact = runeMap[pending]
+            val longer = matches.any { it.length > pending.length }
+
+            if (exact != null && !longer) {
+                currentInputConnection?.commitText(exact, 1)
                 pending = ""
             }
-            return
-        }
+        } else {
+            val old = pending.dropLast(key.length)
+            pending = old
 
-        val exact = runeMap[pending]
-        val longer = candidates.any { it.length > pending.length }
+            flushPending()
 
-        if (exact != null && !longer) {
-            currentInputConnection?.commitText(exact, 1)
-            pending = ""
+            pending = key
+            val exact = runeMap[pending]
+            val longer = runeMap.keys.any {
+                it.startsWith(pending) && it.length > pending.length
+            }
+
+            if (exact != null && !longer) {
+                currentInputConnection?.commitText(exact, 1)
+                pending = ""
+            }
         }
     }
 
     private fun flushPending() {
         if (pending.isNotEmpty()) {
-            convertAndCommit(pending)
-            pending = ""
-        }
-    }
-
-    private fun convertAndCommit(text: String) {
-        var rest = text
-        while (rest.isNotEmpty()) {
-            val match = runeMap.keys
-                .filter { rest.startsWith(it) }
-                .maxByOrNull { it.length }
-
-            if (match != null) {
-                currentInputConnection?.commitText(runeMap[match] ?: match, 1)
-                rest = rest.drop(match.length)
+            val rune = runeMap[pending]
+            if (rune != null) {
+                currentInputConnection?.commitText(rune, 1)
             } else {
-                currentInputConnection?.commitText(rest.take(1), 1)
-                rest = rest.drop(1)
+                currentInputConnection?.commitText(pending, 1)
             }
+            pending = ""
         }
     }
 }
