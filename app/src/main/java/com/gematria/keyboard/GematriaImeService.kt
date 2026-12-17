@@ -46,7 +46,7 @@ class GematriaImeService : InputMethodService() {
     private fun buildKeyboard(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(3), dp(2), dp(3), dp(45))
+            setPadding(dp(3), dp(2), dp(3), dp(53))
             setBackgroundColor(Color.BLACK)
         }
 
